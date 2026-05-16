@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>智能睡眠助手 🌙</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+/* 整体背景 */
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 40px 20px;
+    color: #ffeedd;
+    line-height: 1.6;
+    background: linear-gradient(180deg, #0d1b2a, #2e1f17);
+    background-size: 400% 400%;
+    animation: nightGradient 60s ease infinite;
+    position: relative;
+}
+@keyframes nightGradient {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* 柔光覆盖 */
+body::before {
+    content: '';
+    position: fixed;
+    top:0; left:0; right:0; bottom:0;
+    background: radial-gradient(circle at center, rgba(255,190,128,0.1), rgba(0,0,0,0.6));
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* 内容层 */
+body > * { position: relative; z-index: 1; }
+
+/* 标题 */
+h1 { text-align: center; color: #ffd6a5; }
+
+/* 按钮 */
+button {
+    cursor: pointer;
+    margin-left: 10px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: none;
+    background: #ffb380;
+    color: #2e1f17;
+    transition: all 0.3s;
+}
+button:hover { background: #ffcfa0; transform: scale(1.05); }
+
+/* 列表 */
+.results ul, .history ul { list-style: none; padding-left: 0; }
+.results li, .history li {
+    background: rgba(58,44,35,0.8);
+    padding: 10px;
+    margin: 5px 0;
+    border-radius: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* 历史标题 */
+.history h2 { margin-top: 30px; color: #ffd6a5; }
+</style>
+</head>
+<body>
+
+<h1>智能睡眠助手 🌙</h1>
+
+<p>当前时间：<span id="currentTime"></span></p>
+<p>上床到入睡预计：<span id="latencyDisplay"></span> 分钟</p>
+<button onclick="calculateWakeTimes()">计算最佳起床时间</button>
+
+<div class="results" id="results"></div>
+
+<div class="history" id="history">
+<h2>历史记录</h2>
+<ul id="historyList"></ul>
+</div>
+
+<script>
+let baseCycle = 90;
+let avgLatency = 15;
+
+function showCurrentTime() {
+    const now = new Date();
+    document.getElementById('currentTime').textContent = now.toLocaleTimeString();
+    document.getElementById('latencyDisplay').textContent = avgLatency;
+}
+setInterval(showCurrentTime, 1000);
+
+function getAdjustedCycle() {
+    let history = JSON.parse(localStorage.getItem('sleepHistory') || '[]');
+    if(history.length === 0) return baseCycle;
+    let lastFeedback = history[history.length - 1].feedback;
+    if(lastFeedback === '1') return baseCycle + 10;
+    if(lastFeedback === '2') return baseCycle + 5;
+    return baseCycle;
+}
+
+function calculateWakeTimes() {
+    const now = new Date();
+    let bedDate = new Date(now.getTime() + avgLatency*60000);
+    let cycle = getAdjustedCycle();
+
+    let resultsDiv = document.getElementById('results');
+    resultsDiv.innerHTML = `<h2>根据周期 ${cycle} 分钟推荐起床时间</h2>`;
+    let list = document.createElement('ul');
+
+    for(let i = 1; i <= 6; i++) {
+        let wakeDate = new Date(bedDate.getTime() + i * cycle * 60000);
+        let h = wakeDate.getHours().toString().padStart(2,'0');
+        let m = wakeDate.getMinutes().toString().padStart(2,'0');
+
+        let hoursSleep = Math.floor((i*cycle)/60);
+        let minsSleep = (i*cycle)%60;
+
+        let li = document.createElement('li');
+        let btn = document.createElement('button');
+        btn.textContent = `选择 ${h}:${m}`;
+        btn.onclick = () => recordWakeTime(h + ':' + m);
+
+        li.textContent = `第 ${i} 周期 - 上床到入睡: ${avgLatency} 分钟 - 将睡 ${hoursSleep} 小时 ${minsSleep} 分钟 - `;
+        li.appendChild(btn);
+        list.appendChild(li);
+    }
+    resultsDiv.appendChild(list);
+}
+
+function recordWakeTime(time) {
+    let feedback = prompt("醒来感受如何？\n1-困 😴\n2-一般 😐\n3-清醒 😃");
+    if(!feedback) return;
+    let history = JSON.parse(localStorage.getItem('sleepHistory') || '[]');
+    history.push({time: time, feedback: feedback, date: new Date().toLocaleString()});
+    localStorage.setItem('sleepHistory', JSON.stringify(history));
+    alert("已记录并用于优化下一次睡眠周期！");
+    showHistory();
+}
+
+function showHistory() {
+    let historyList = document.getElementById('historyList');
+    historyList.innerHTML = '';
+    let history = JSON.parse(localStorage.getItem('sleepHistory') || '[]');
+    history.forEach(item => {
+        let li = document.createElement('li');
+        li.textContent = `${item.date} - 醒来: ${item.time} - 感受: ${item.feedback}`;
+        historyList.appendChild(li);
+    });
+}
+
+showHistory();
+showCurrentTime();
+</script>
+
+</body>
+</html>
